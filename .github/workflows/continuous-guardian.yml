@@ -124,6 +124,7 @@ jobs:
           name: guardian-report-${{ github.run_id }}
           path: |
             guardian-audit-result.json
+            guardian-audit-raw.json
             guardian-site-result.json
             guardian-supabase-result.json
           if-no-files-found: warn
