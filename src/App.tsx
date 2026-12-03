@@ -28,9 +28,7 @@ import { useStudentYear } from './hooks/useStudentYear'
 import { supabase } from './lib/supabase'
 import { publicAssetUrl } from './lib/publicAssetUrl'
 import { LangProvider, useLang, useTr, type Lang } from './i18n'
-import { MCQBankPage, MCQModulePage, MCQLecturePage } from './mcq/MCQBankPage'
 import { useMCQBank } from './mcq/useMCQBank'
-import { AssessmentCenterPage, AssessmentItemPage, CasesPage, OSCEPage, SpottersPage, VivaBankPage } from './assessment/AssessmentCenter'
 import ProgressPage from './progress/ProgressPage'
 import ManualPaymentPage from './payments/ManualPaymentPage'
 import PricingPage from './payments/PricingPage'
@@ -64,6 +62,16 @@ const ProtectedVideoPlayer = lazyPage(() => import('./components/ProtectedVideoP
 const VivaPage = lazyPage(() => import('./viva/VivaPage'))
 const FlashcardsPage = lazyPage(() => import('./flashcards/FlashcardsPage'))
 const ReviewPage = lazyPage(() => import('./review/ReviewPage'))
+
+const MCQBankPage = lazyPage(() => import('./mcq/MCQBankPage').then(m => ({ default: m.MCQBankPage })))
+const MCQModulePage = lazyPage(() => import('./mcq/MCQBankPage').then(m => ({ default: m.MCQModulePage })))
+const MCQLecturePage = lazyPage(() => import('./mcq/MCQBankPage').then(m => ({ default: m.MCQLecturePage })))
+const AssessmentCenterPage = lazyPage(() => import('./assessment/AssessmentCenter').then(m => ({ default: m.AssessmentCenterPage })))
+const AssessmentItemPage = lazyPage(() => import('./assessment/AssessmentCenter').then(m => ({ default: m.AssessmentItemPage })))
+const CasesPage = lazyPage(() => import('./assessment/AssessmentCenter').then(m => ({ default: m.CasesPage })))
+const OSCEPage = lazyPage(() => import('./assessment/AssessmentCenter').then(m => ({ default: m.OSCEPage })))
+const SpottersPage = lazyPage(() => import('./assessment/AssessmentCenter').then(m => ({ default: m.SpottersPage })))
+const VivaBankPage = lazyPage(() => import('./assessment/AssessmentCenter').then(m => ({ default: m.VivaBankPage })))
 
 const CURRENT_APP_VERSION = import.meta.env.VITE_APP_VERSION || '1.0.0'
 // Set VITE_PAYMOB_TEST_MODE=true in the build env while Paymob runs against its sandbox.
