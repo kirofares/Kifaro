@@ -8,7 +8,8 @@ import ts from 'typescript'
 // Run the actual Edge entrypoint. Database/Auth and Paymob are in-memory fakes;
 // these are regression tests, not evidence of production RLS or payment success.
 const source = await readFile(new URL('../supabase/functions/paymob-create-checkout/index.ts', import.meta.url), 'utf8')
-const compiled = ts.transpileModule(source.replace(/^import .*\n/, ''), {
+const routingSource = await readFile(new URL('../supabase/functions/_shared/checkout-routing.ts', import.meta.url), 'utf8')
+const compiled = ts.transpileModule(routingSource.replace('export function', 'function') + '\n' + source.replace(/^import .*\n/gm, ''), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None },
 }).outputText
 
@@ -48,9 +49,9 @@ function fixture() {
       }
     },
   }
-  const env = { SUPABASE_URL: 'https://example.invalid', SUPABASE_ANON_KEY: 'test', SUPABASE_SERVICE_ROLE_KEY: 'test', PAYMOB_SECRET_KEY: 'test-secret', PAYMOB_PUBLIC_KEY: 'test-public', PAYMOB_HMAC_SECRET: 'test-hmac', PAYMOB_INTEGRATION_ID_CARD: '1', BUNNY_STREAM_LIBRARY_ID: '1', BUNNY_STREAM_API_KEY: 'test-bunny', BUNNY_STREAM_TOKEN_AUTH_KEY: 'test-playback' }
+  const env = { PAYMOB_MODE: 'sandbox', PAYMOB_RETURN_URL: 'https://staging.example.invalid/#/payment/return', PAYMOB_EXPECTED_SUPABASE_URL: 'https://example.invalid', SUPABASE_URL: 'https://example.invalid', SUPABASE_ANON_KEY: 'test', SUPABASE_SERVICE_ROLE_KEY: 'test', PAYMOB_SECRET_KEY: 'test-secret', PAYMOB_PUBLIC_KEY: 'test-public', PAYMOB_HMAC_SECRET: 'test-hmac', PAYMOB_INTEGRATION_ID_CARD: '1', BUNNY_STREAM_LIBRARY_ID: '1', BUNNY_STREAM_API_KEY: 'test-bunny', BUNNY_STREAM_TOKEN_AUTH_KEY: 'test-playback' }
   vm.runInNewContext(compiled, {
-    createClient: () => client, Request, Response, TextEncoder, btoa, crypto: webcrypto, AbortSignal,
+    createClient: () => client, Request, Response, URL, TextEncoder, btoa, crypto: webcrypto, AbortSignal,
     Deno: { env: { get: key => env[key] }, serve: fn => { handler = fn } },
     fetch: async (url, options) => {
       if (url.startsWith('https://video.bunnycdn.com/')) {
@@ -202,4 +203,18 @@ test('checkout: owning one format does not buy the same format again, but allows
   assert.equal((await f.request({ productType: 'video' })).status, 409)
   assert.equal(f.providerCalls.length, 0)
   assert.equal((await f.request({ productType: 'datashow' })).status, 200)
+})
+
+for (const key of ['PAYMOB_RETURN_URL', 'PAYMOB_EXPECTED_SUPABASE_URL', 'PAYMOB_MODE']) {
+  test(`checkout: missing ${key} blocks provider contact`, async () => {
+    const f = fixture(); delete f.env[key]
+    assert.equal((await f.request()).status, 503)
+    assert.equal(f.providerCalls.length, 0)
+  })
+}
+test('checkout: client cannot override trusted return or webhook URLs', async () => {
+  const f = fixture()
+  assert.equal((await f.request({ returnUrl: 'https://attacker.invalid', notification_url: 'https://attacker.invalid' })).status, 200)
+  assert.equal(f.providerCalls[0].payload.redirection_url, f.env.PAYMOB_RETURN_URL)
+  assert.equal(f.providerCalls[0].payload.notification_url, 'https://example.invalid/functions/v1/paymob-webhook')
 })
