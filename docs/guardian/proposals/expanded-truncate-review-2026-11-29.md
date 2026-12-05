@@ -46,3 +46,34 @@ Expected: zero for both roles. The repository's static regression only checks pr
 Keep an exact pre-change snapshot of GRANTs (including their grantors and inherited relationships). If privileged maintenance breaks, stop rollout and restore **only** the necessary, explicitly approved original grants from this snapshot in a controlled migration. Never blanket-GRANT TRUNCATE to PUBLIC or all API roles. Review logs before rollback and rerun entitlement isolation checks.
 
 **Decision required:** Approve / Revise / Reject after staging evidence. No production change in this PR.
+
+## 5 December update: future tables and executable role regression
+
+The read-only production default-ACL audit also found public table defaults for
+both postgres and supabase_admin granting TRUNCATE to API roles. A one-time
+REVOKE would therefore reintroduce the problem on new tables. The candidate now
+revokes only TRUNCATE in public-schema table defaults for existing table/default
+owners. Other schemas, CRUD privileges, policies and data are retained.
+
+The transactional postcondition also rejects unsafe global, PUBLIC or inherited
+default grants. It does not silently widen the fix to other schemas or shared
+roles. The executor must have permission to alter defaults for each owner;
+otherwise the transaction fails. This requires a staged privilege review before
+production approval, especially for supabase_admin-owned defaults.
+
+The new isolated PostgreSQL test runs the actual proposal, then verifies:
+- no row/policy changes and identical SELECT/INSERT/UPDATE/DELETE/REFERENCES/TRIGGER;
+- authenticated and anon row isolation, functioning CRUD, and denied TRUNCATE;
+- new tables created by both postgres and supabase_admin also deny API TRUNCATE;
+- service_role maintenance still works;
+- repeated application is safe;
+- PUBLIC, role-membership and global-default grants abort, including rollback.
+
+Local PostgreSQL 15.19 and 17.11 both pass. A dedicated PR-only Actions matrix
+runs the same fixtures on PostgreSQL 15 and 17. It uses only a disposable local
+service, no Supabase credentials, and never runs on push/deployment. The test
+runner rejects non-loopback hosts, service overrides and non-test/nonempty DBs.
+These are PostgreSQL permission tests, NOT Supabase Auth/PostgREST or full-schema
+replay certification. PR #75's remaining bootstrap blocker is independent.
+
+No production SQL, migration, permission or billing change was performed.
