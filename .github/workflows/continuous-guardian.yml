@@ -54,7 +54,7 @@ jobs:
         run: node scripts/guardian/check-site.mjs
 
       - name: Probe public Supabase REST API (read-only)
-        if: ${{ github.event_name != 'pull_request' }}
+        if: ${{ always() && github.event_name != 'pull_request' }}
         env:
           GUARDIAN_SUPABASE_URL: https://gwwauaybbqmzbwvpbxly.supabase.co
           GUARDIAN_SUPABASE_API_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
