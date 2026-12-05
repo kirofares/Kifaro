@@ -53,6 +53,13 @@ jobs:
         if: ${{ github.event_name != 'pull_request' }}
         run: node scripts/guardian/check-site.mjs
 
+      - name: Probe public Supabase REST API (read-only)
+        if: ${{ always() && github.event_name != 'pull_request' }}
+        env:
+          GUARDIAN_SUPABASE_URL: https://gwwauaybbqmzbwvpbxly.supabase.co
+          GUARDIAN_SUPABASE_API_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: node scripts/guardian/check-supabase-rest.mjs
+
       - name: Publish findings to one reusable GitHub issue per category
         if: ${{ always() && github.event_name != 'pull_request' }}
         uses: actions/github-script@v7
@@ -117,13 +124,19 @@ jobs:
           name: guardian-report-${{ github.run_id }}
           path: |
             guardian-audit-result.json
+            guardian-audit-raw.json
             guardian-site-result.json
+            guardian-supabase-result.json
           if-no-files-found: warn
           retention-days: 30
 
       - name: Enforce dependency security on every PR and run
         if: always()
         run: node scripts/guardian/assert-reports.mjs guardian-audit-result.json
+
+      - name: Enforce Supabase API check when applicable
+        if: ${{ always() && github.event_name != 'pull_request' }}
+        run: node scripts/guardian/assert-reports.mjs guardian-supabase-result.json
 
       - name: Enforce live-site checks when applicable
         if: ${{ always() && github.event_name != 'pull_request' }}
