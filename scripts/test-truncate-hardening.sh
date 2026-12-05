@@ -2,6 +2,7 @@
 set -euo pipefail
 # Disposable local fixture only. Never accept production URLs or application databases.
 [[ "${PGHOST:-}" == 127.0.0.1 || "${PGHOST:-}" == localhost ]] || { echo 'Require loopback PGHOST'; exit 2; }
+[[ -z "${PGHOSTADDR:-}" || "${PGHOSTADDR:-}" == 127.0.0.1 ]] || { echo 'Non-loopback PGHOSTADDR forbidden'; exit 2; }
 [[ "${PGDATABASE:-}" == kifaro_truncate_test ]] || { echo 'Require disposable kifaro_truncate_test'; exit 2; }
 [[ -z "${PGSERVICE:-}" && -z "${PGSERVICEFILE:-}" ]] || { echo 'Service overrides forbidden'; exit 2; }
 cd "$(dirname "$0")/.."
