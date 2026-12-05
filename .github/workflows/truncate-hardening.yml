@@ -1,0 +1,37 @@
+name: Review TRUNCATE hardening on isolated PostgreSQL
+on:
+  pull_request:
+    paths:
+      - 'docs/guardian/proposals/revoke-public-truncate.review.sql'
+      - 'tests/sql/truncate-hardening-*.sql'
+      - 'scripts/test-truncate-hardening.sh'
+      - '.github/workflows/truncate-hardening.yml'
+permissions:
+  contents: read
+jobs:
+  role-contract:
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: ['15', '17']
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:${{ matrix.postgres }}
+        env:
+          POSTGRES_PASSWORD: isolated-fixture-only
+          POSTGRES_DB: kifaro_truncate_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/test-truncate-hardening.sh
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGDATABASE: kifaro_truncate_test
+          PGPASSWORD: isolated-fixture-only
