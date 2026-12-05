@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { checkoutRouting } from '../_shared/checkout-routing.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -55,6 +56,9 @@ Deno.serve(async (req: Request) => {
     if (!paymobSecret || !paymobPublic || !paymobHmac || !cardIntegrationId) {
       return json({ error: 'Paymob credentials are not configured yet.' }, 503)
     }
+
+    const routing = checkoutRouting((name) => Deno.env.get(name))
+    if (!routing) return json({ error: 'Payment environment routing is not configured safely.' }, 503)
 
     const token = authHeader.slice('Bearer '.length)
     const userClient = createClient(supabaseUrl, anonKey, {
@@ -141,8 +145,6 @@ Deno.serve(async (req: Request) => {
     const nameParts = String(profile.full_name || userData.user.email || 'KIFARO Student').trim().split(/\s+/)
     const firstName = nameParts.shift() || 'KIFARO'
     const lastName = nameParts.join(' ') || 'Student'
-    const functionBase = supabaseUrl + '/functions/v1'
-    const returnUrl = 'https://kifaroedu.com/#/payment/return'
 
     const intentionPayload = {
       amount: amountCents,
@@ -180,8 +182,8 @@ Deno.serve(async (req: Request) => {
       },
       special_reference: specialReference,
       expiration: 3600,
-      notification_url: functionBase + '/paymob-webhook',
-      redirection_url: returnUrl,
+      notification_url: routing.notificationUrl,
+      redirection_url: routing.returnUrl,
     }
 
     const intentionResponse = await fetch('https://accept.paymob.com/v1/intention/', {

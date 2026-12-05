@@ -18,7 +18,7 @@ jobs:
           node-version: '22'
       - run: npm ci
       - name: Audit production and development dependencies
-        run: npm audit --audit-level=moderate
+        run: npm audit --audit-level=moderate --json > dependency-audit-full.json
       - run: npm run test:guardian
       - run: npm run test:auth
       - run: npm run test:viva
@@ -29,3 +29,11 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+      - name: Retain full dependency audit, including failed gates
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-audit-${{ github.run_id }}
+          path: dependency-audit-full.json
+          if-no-files-found: warn
+          retention-days: 30
